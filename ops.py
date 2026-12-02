@@ -1136,6 +1136,7 @@ class MonitorScreen(BoxLayout):
     def monitor_status_start(self, window):
         print('-monitor_status_start')
         window.commands_button.text = 'Status'
+        window.command = 'Status'
         self.add_text_display(window)
 
         if not window.client:
@@ -2379,11 +2380,21 @@ class MonitorScreen(BoxLayout):
         print('-redo_connection')
         server_name = window.server
         cmd_name = window.command
+        if not cmd_name:
+            txt = getattr(getattr(window, 'commands_button', None), 'text', None)
+            cmd_name = txt if txt and txt != 'Command' else None
+        if not server_name:
+            self.update_output(window, 'Select server before reconnecting\n')
+            return
         self.close_connection(window)
-        time.sleep(1.5)
-        self.select_server(window, server_name, open_cmds=False)
-        time.sleep(1)
-        self.run_command(window, cmd_name)
+        self.stop_running_command(window)
+        self.stop_system_info_updates(window)
+
+        def reconnect(dt):
+            self.select_server(window, server_name, open_cmds=not cmd_name)
+            if cmd_name:
+                Clock.schedule_once(lambda dt: self.run_command(window, cmd_name), 0.5)
+        Clock.schedule_once(reconnect, 1)
 
     def info_updater(self, window):
         if not window.info_updater:
