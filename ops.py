@@ -44,7 +44,6 @@ from django_rq import get_queue
 from rq.worker import Worker
 
 
-
 from templates import Divider, HoverButton, FieldRow, DynamicTreeView, CheckBoxTreeLabel, AnimatedDropDown, FlashingButton, PaneDivider
 from commands.utils import (
     fetch_secure_item, store_secure_item, get_operatorData, write_operatorData, 
