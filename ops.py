@@ -3730,8 +3730,8 @@ class NodesScreen(BoxLayout):
                     commands.append({'title':"View",'action':partial(self.view_node_data, nickname)})
                     if 'node_id' not in data:
                         commands.append({'title':"Install",'action':partial(self.remote_install, nickname)})
-                    commands.append({'title':"Update",'action':partial(self.remote_update, nickname)})
-                    commands.append({'title':"Fetch",'action':partial(self.remote_fetch, nickname)})
+                    commands.append({'title':"Push",'action':partial(self.remote_update, nickname)})
+                    commands.append({'title':"Pull",'action':partial(self.remote_fetch, nickname)})
                     if nickname.lower() != 'local':
                         commands.append({'title':"Delete",'action':partial(self.delete_remote, nickname)})
                     self.content.add_widget(FieldRow(nickname, commands, is_button_list=True))
