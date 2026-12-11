@@ -8329,6 +8329,9 @@ class CommandRunner:
                     # No recv_exit_status() here — read_output_remote (started below) drains
                     # output and checks the exit code once the channel actually finishes.
                 else:
+                    # Don't write the sudo password blind or wait() here: sudo flushes tty input when
+                    # it disables echo (pw lost) and nothing drains the pty until read_output_local
+                    # runs. read_output_local answers the prompt and checks the exit code.
                     with self.lock:
                         try:
                             if 'shell' in command or ' | ' in cmd_text:
@@ -8342,25 +8345,6 @@ class CommandRunner:
                                     command, stdin=slave_fd, stdout=slave_fd, stderr=slave_fd, text=True
                                 )
                                 os.close(slave_fd)
-
-                            if 'sudo' in command:
-                                pw = self.systemPass or self.remote_data["password"]
-                                os.write(self.master_fd, (pw + "\n").encode())
-
-                            self.current_process.wait()
-                            rc = self.current_process.returncode
-
-                            if rc != 0:
-                                self.end_of_line = True
-                                Clock.schedule_once(
-                                    lambda dt, line=(
-                                        f"\nCommand failed (exit {rc}):\n"
-                                        f"{' '.join(command) if isinstance(command, list) else command}\n"
-                                    ): self.update_output(line)
-                                )
-                                self.operator_screen.job_running = False
-                                raise RuntimeError("Updater halted due to command failure")
-
                         except Exception as e:
                             self.end_of_line = True
                             Clock.schedule_once(
@@ -8502,6 +8486,15 @@ class CommandRunner:
                     return  # Wait for user input before continuing
                 elif cleaned_output:
                     Clock.schedule_once(lambda dt, line=f'{time_str} {cleaned_output}': self.update_output(line))
+
+        if self.check_exit_status and self.current_process is not None:
+            rc = self.current_process.poll()
+            if rc not in (0, None):
+                self.end_of_line = True
+                Clock.schedule_once(lambda dt, line=f'\nCommand failed (exit {rc})\n': self.update_output(line))
+                if self.operator_screen:
+                    self.operator_screen.job_running = False
+                return
 
         self.run_commands()
 
