@@ -4136,7 +4136,7 @@ def remote_hash_stepper(ssh, local_folder=None, remote_folder=None, text_display
 
     # Always excluded, regardless of what the caller passes in `ignore` --
     # these are folders you basically never want auto-synced over SFTP.
-    DEFAULT_IGNORE = [".git/*", "__pycache__/*", "*.pyc", "nodenv/*", "SoNodeApp/*", ".sync_remote_hasher.py"]
+    DEFAULT_IGNORE = [".git/*", "__pycache__/*", "*.pyc", "nodenv/*", "SoNodeApp/*", ".sync_remote_hasher.py", ".zip", ".patch"]
 
 
     # --------------------------------------------------------------------------
