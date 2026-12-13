@@ -3565,7 +3565,7 @@ def setup_ssh(host, user, password, iden):
                         return "/opt/homebrew/bin/brew"
                     brew_path = find_brew()
                     subprocess.run(
-                        ['sudo', '-S', brew_path, "install", 'sshpass'],
+                        ['sudo', brew_path, "install", 'sshpass'],
                         input=f"{fetch_secure_item('sysPass')}\n",
                         text=True,
                         check=True,
