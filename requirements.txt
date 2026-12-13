@@ -107,7 +107,7 @@ yarl==1.9.4
 
 
 
-# # worked on deb
+# # worked on deb (old)
 # pyinstaller --name SoNode --onefile start.py \
 # pyinstaller --name SoNode --onefile --windowed --icon=sologo.png start.py \
 # --hidden-import=requests \
@@ -155,55 +155,43 @@ yarl==1.9.4
 # python -m PyInstaller myApp.spec
 
 
-# # worked on mac (one dir)
-# pyinstaller start.py \
-# --name SoNode \
-# --onedir \
-# --windowed \
-# --icon SoNode.icns \
-# --hidden-import=requests \
-# --hidden-import=pytz \
-# --hidden-import=cryptography.fernet \
-# --hidden-import=yaml \
-# --hidden-import=xxhash \
-# --hidden-import=urllib3 \
-# --hidden-import=pillow \
-# --hidden-import=mnemonic \
-# --hidden-import=bs4 \
-# --hidden-import=pybase62 \
-# --hidden-import=aiohttp \
-# --hidden-import=ecdsa \
-# --hidden-import=base62 \
-# --hidden-import=paramiko \
-# --hidden-import=pty \
-# --hidden-import=json \
-# --hidden-import=uuid \
-# --hidden-import=getpass
 
 
-# # worked on mac (onefile)
-# pyinstaller start.py \
-# --name SoNode \
-# --onefile \
-# --windowed \
-# --icon SoNode.icns \
-# --hidden-import=requests \
-# --hidden-import=pytz \
-# --hidden-import=cryptography.fernet \
-# --hidden-import=yaml \
-# --hidden-import=xxhash \
-# --hidden-import=urllib3 \
-# --hidden-import=pillow \
-# --hidden-import=mnemonic \
-# --hidden-import=bs4 \
-# --hidden-import=pybase62 \
-# --hidden-import=aiohttp \
-# --hidden-import=ecdsa \
-# --hidden-import=base62 \
-# --hidden-import=paramiko \
-# --hidden-import=pty \
-# --hidden-import=json \
-# --hidden-import=uuid \
-# --hidden-import=getpass
 
 
+# # worked on mac 
+
+# pyinstaller start.py --name SoNode --windowed --onedir --noconfirm --clean \
+#   --icon SoNode.icns --add-data "start.py:." \
+#   --osx-bundle-identifier org.sosayus.sonode
+
+# plutil -insert NSLocalNetworkUsageDescription \
+#   -string "SoNode connects to your devices over SSH." \
+#   dist/SoNode.app/Contents/Info.plist
+
+# plutil -insert NSAppleEventsUsageDescription \
+#   -string "SoNode opens Terminal sessions to your devices." \
+#   dist/SoNode.app/Contents/Info.plist
+
+# codesign --force --deep -s - dist/SoNode.app
+
+
+
+
+
+
+
+# updated debian
+
+# sudo apt install -y python3-venv python3-dev git binutils xclip libmtdev1 openssh-client sshpass
+
+# python3 -m venv ~/sonode-build
+# ~/sonode-build/bin/pip install "kivy==2.3.1" pyinstaller
+
+# ~/sonode-build/bin/pyinstaller start.py --name SoNode --onefile --noconfirm --clean \
+#   --add-data "start.py:."
+
+
+# then
+# chmod +x SoNode && ./SoNode
+# For a menu entry, add a .desktop file.
