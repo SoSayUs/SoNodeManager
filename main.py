@@ -8,7 +8,18 @@ import os
 import requests
 import json
 
+import platform
+import paramiko
 
+if platform.system() == "Darwin":
+    _connect = paramiko.SSHClient.connect
+
+    def _nc_connect(self, hostname, port=22, *args, **kw):
+        if not kw.get("sock"):
+            kw["sock"] = paramiko.ProxyCommand(f"/usr/bin/nc {hostname} {port}")
+        return _connect(self, hostname, port, *args, **kw)
+
+    paramiko.SSHClient.connect = _nc_connect
 
 class SplashScreen(Screen):
     def __init__(self, **kwargs):
