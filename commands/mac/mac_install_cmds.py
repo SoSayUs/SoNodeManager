@@ -553,7 +553,7 @@ def config_supervisor(install=True, output=None, nodeData=None, remote_cmd=False
         "[program:tor]\n",
         f"command=/Users/{username}/Sonet/.data/env/bin/python /Users/{username}/Sonet/SoNodeManager/scripts/onion_router.py\n",
         f"directory=/Users/{username}/Sonet/SoNodeManager\n",
-        '''environment=PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin"\n''',
+        '''environment=PATH="/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin",PYTHONUNBUFFERED="1"\n''',
         "autostart=true\n",
         "autorestart=true\n",
         "startretries=5\n",
@@ -562,7 +562,6 @@ def config_supervisor(install=True, output=None, nodeData=None, remote_cmd=False
         "stdout_logfile_maxbytes=10MB\n",
         "stdout_logfile_backups=5\n",
         "redirect_stderr=true\n",
-        'environment=PYTHONUNBUFFERED="1"\n',
 
         # "\n",
         # "[program:health_monitor]\n",
@@ -597,7 +596,7 @@ def config_supervisor(install=True, output=None, nodeData=None, remote_cmd=False
             else:
                 content = f"Error configuring supervisor:\n{result.stderr}"
                 update_output(content, output)
-                raise content
+                raise RuntimeError(content)
     else:
         from ops import CommandRunner
         import threading
@@ -638,6 +637,7 @@ def setup_gunicorn(install=True, output=None, nodeData=None, remote_cmd=False):
             else:
                 content = f"Error configuring gunicorn:\n{result.stderr}"
                 update_output(content, output)
+                raise RuntimeError(content)
     else:
         from ops import CommandRunner
         import threading
@@ -820,7 +820,7 @@ def config_nginx(install=True, output=None, nodeData=None, remote_cmd=False, clo
             else:
                 content = f"Error configuring Nginx:\n{result.stderr}"
                 update_output(content, output)
-                raise content
+                raise RuntimeError(content)
     else:
         from ops import CommandRunner
         import threading
@@ -949,6 +949,9 @@ def activate_supervisor(write_plist=None):
 
     status = run(ctl + ["status"]).stdout
     print(status)
+    bad = [l for l in status.splitlines() if 'FATAL' in l or 'BACKOFF' in l]
+    if bad:
+        raise RuntimeError('programs not running: ' + '; '.join(bad))
     return status   
 
 

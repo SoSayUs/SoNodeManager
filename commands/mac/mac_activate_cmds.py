@@ -39,43 +39,42 @@ def get_variables(remote_cmd=False):
     global systemPass
     global branch
 
-    if not operatorData:
-        operatorData = get_operatorData()
+    operatorData = get_operatorData()
 
-        if 'local_nodeId' in operatorData:
-            node_id = operatorData['local_nodeId']
-            node_data = operatorData['myNodes'][operatorData['local_nodeId']]
+    if 'local_nodeId' in operatorData:
+        node_id = operatorData['local_nodeId']
+        node_data = operatorData['myNodes'][operatorData['local_nodeId']]
+        external_ip = node_data['settings']['external_ip']
+        port = node_data['settings']['port']
+    else:
+        node_data = None
+        for node in operatorData['myNodes']:
+            if 'new_install-' in node:
+                if operatorData['myNodes'][node]['location'] == 'local':
+                    node_data = operatorData['myNodes'][node]
+                    node_id = node
+                    break
+        if node_data:
             external_ip = node_data['settings']['external_ip']
             port = node_data['settings']['port']
-        else:
-            node_data = None
-            for node in operatorData['myNodes']:
-                if 'new_install-' in node:
-                    if operatorData['myNodes'][node]['location'] == 'local':
-                        node_data = operatorData['myNodes'][node]
-                        node_id = node
-                        break
-            if node_data:
-                external_ip = node_data['settings']['external_ip']
-                port = node_data['settings']['port']
-                open_ports = node_data['settings']['open_ports']
-        
-        from commands.utils import fetch_secure_item
-        systemPass = fetch_secure_item('sysPass')
-        if not systemPass and 'systemPass' in operatorData:
-            systemPass = operatorData['systemPass']
+            open_ports = node_data['settings']['open_ports']
+    
+    from commands.utils import fetch_secure_item
+    systemPass = fetch_secure_item('sysPass')
+    if not systemPass and 'systemPass' in operatorData:
+        systemPass = operatorData['systemPass']
 
-        try:
-            Sonet_title = operatorData['Sonet']['title']
-        except:
-            Sonet_title = 'SoNode'
+    try:
+        Sonet_title = operatorData['Sonet']['title']
+    except:
+        Sonet_title = 'SoNode'
 
-        if 'sonet' in operatorData:
-            repo_data = operatorData['sonet']['repo']
-        elif 'new_sonet' in operatorData:
-            repo_data = operatorData['new_sonet']['repo']
+    if 'sonet' in operatorData:
+        repo_data = operatorData['sonet']['repo']
+    elif 'new_sonet' in operatorData:
+        repo_data = operatorData['new_sonet']['repo']
 
-        branch = repo_data['branch'] # main
+    branch = repo_data['branch'] # main
 
 def hardware_check(output=None, remote_cmd=False):
     get_variables()
@@ -126,17 +125,17 @@ def run_adjust_settings(output=None, remote_cmd=False):
 def run_config_nginx(output=None, remote_cmd=False):
     get_variables()
     global node_data
-    config_nginx(install=False, output=output, nodeData=node_data, remote_cmd=remote_cmd)
+    config_nginx(install=True, output=output, nodeData=node_data, remote_cmd=remote_cmd)
 
 def run_setup_gunicorn(output=None, remote_cmd=False):
     get_variables()
     global node_data
-    setup_gunicorn(install=False, output=output, nodeData=node_data, remote_cmd=remote_cmd)
+    setup_gunicorn(install=True, output=output, nodeData=node_data, remote_cmd=remote_cmd)
 
 def run_config_supervisor(output=None, remote_cmd=False):
     get_variables()
     global node_data
-    config_supervisor(install=False, output=output, nodeData=node_data, remote_cmd=remote_cmd)
+    config_supervisor(install=True, output=output, nodeData=node_data, remote_cmd=remote_cmd)
 
 def run_write_supervisor_plist(output=None, remote_cmd=False):
     get_variables()
@@ -445,7 +444,9 @@ def setup_llm(output=None, remote_cmd=False, systemPass=None):
                 update_output(f"\r  {pct:5.1f}%", output, replace=True)
         
 
-        urllib.request.urlretrieve(url, dest, reporthook=_report)
+        part = dest.with_name(dest.name + '.part')
+        urllib.request.urlretrieve(url, part, reporthook=_report)
+        part.replace(dest)
         print()  # newline after progress
         update_output('Download complete', output, replace=True)
     print('p1d')
@@ -527,6 +528,18 @@ def intelligence_check(output=None, remote_cmd=False):
         update_output('Done setting up LLM', output)
 
 
+def wait_for_postgres(output=None, remote_cmd=False):
+    import glob, shutil, time
+    found = sorted(glob.glob('/opt/homebrew/opt/postgresql*/bin/pg_isready'))
+    pg_isready = shutil.which('pg_isready') or (found[-1] if found else None)
+    if not pg_isready:
+        return
+    for _ in range(30):
+        if subprocess.run([pg_isready, '-q']).returncode == 0:
+            return
+        time.sleep(1)
+    raise RuntimeError('postgresql not accepting connections')
+
 def run_supervisor_start(output=None, remote_cmd=False):
     # get_variables()
     # global operatorData
@@ -577,6 +590,7 @@ special_commands = [
     {'cmd':'run_supervisor_start', 'reqs':'output_display'},
     {'cmd':'intelligence_check', 'reqs':'output_display'},
     {'cmd':'pause'},
+    {'cmd':'wait_for_postgres', 'reqs':'output_display'},
     {'cmd':'declare_active', 'reqs':'output_display'},
     {'cmd':'force_active', 'reqs':'output_display'},
     {'cmd':'declare_active_no_broadcast', 'reqs':'output_display'},
@@ -601,13 +615,14 @@ action_cmds = [
     ['run_command', 'run_adjust_settings'],
     ['run_command', 'run_config_nginx'],
     # ['sudo', '-S', 'nginx', '-t'],
-    ['sudo', '-S', '/opt/homebrew/bin/nginx', '-t'],
+    ['raise_if_error', 'sudo', '-S', '/opt/homebrew/bin/nginx', '-t'],
     ['run_command', 'run_setup_gunicorn'],
     ['run_command', 'run_config_supervisor'],
     [brew_path, 'services', 'stop', 'postgresql'],
     [brew_path, 'services', 'cleanup'],
     [brew_path, 'services', 'start', 'postgresql'],
-    ["sudo", "-S", f"{homepath}/Sonet/.data/env/bin/python3", f"{homepath}/Sonet/SoNodeServer/manage.py", "migrate"],
+    ['run_command', 'wait_for_postgres'],
+    ["raise_if_error", "sudo", "-S", f"{homepath}/Sonet/.data/env/bin/python3", f"{homepath}/Sonet/SoNodeServer/manage.py", "migrate"],
     ["raise_if_error", f"{homepath}/Sonet/.data/env/bin/python3", f"{homepath}/Sonet/SoNodeServer/manage.py", "check"],
     ["raise_if_error", "sudo", "-S", f"{homepath}/Sonet/.data/env/bin/python3", f"{homepath}/Sonet/SoNodeServer/manage.py", "collectstatic", "--noinput"],
     ['sudo', '-S', 'chown', '-R', f'{username}:staff', f'/Users/{username}/Sonet/.data/logs'],
@@ -629,6 +644,7 @@ action_cmds = [
     # ['launchctl', 'bootstrap', f'gui/{uid}', f'/Users/{username}/Library/LaunchAgents/com.sonet.supervisor.plist'],
     # ['sudo', '-S', 'launchctl', 'bootstrap', 'system', '/Library/LaunchDaemons/homebrew.mxcl.postgresql.plist'],
     [brew_path, 'services', 'start', 'redis'],
+    [brew_path, 'services', 'stop', 'nginx'],
     ['run_command', 'run_supervisor_start'],
     ['run_command', 'intelligence_check'],
     ['run_command', 'pause'],

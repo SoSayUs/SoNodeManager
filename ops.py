@@ -7544,10 +7544,10 @@ class SetupScreen(BoxLayout):
             resp, request_proceed = self.parse_activation_resp(self.text_input.text[-500:])
 
             if self.broadcastState:
-                commands = ['run_command', 'force_active']
+                commands = [['run_command', 'force_active']]
             else:
-                commands = ['run_command', 'force_active_no_broadcast']
-            self.proceed_commands = CommandRunner(self, commands, self.content, self.text_input, self.special_commands, finish_command=self.proceed_activation_step2, main_screen=self.parent_screen, context=self.context)
+                commands = [['run_command', 'force_active_no_broadcast']]
+            self.proceed_commands = CommandRunner(self, commands, self.content, self.text_input, self.special_commands, finish_command=self.proceed_activation_step2, main_screen=self.parent_screen, context=self.context, remote_data=self.remote_data)
         if request_proceed:
             Clock.schedule_once(lambda dt: add_proceed_button())
         else:
@@ -7571,6 +7571,7 @@ class SetupScreen(BoxLayout):
     def parse_activation_resp(self, result):
         # print('-parse_activation_resp:', result)
         request_proceed = False
+        result = str(result)
         if 'Sync success' in result:
             resp = '\n\nNode status synced and activated\n'
         elif 'failed_sync' in result:
@@ -8218,6 +8219,8 @@ class CommandRunner:
 
     def run_command(self, command):
         # print('-run_command__')
+        if isinstance(command, list):
+            command = list(command) # pop/password substitution must not touch the source list
         now = datetime.datetime.now() - self.start_time
         cmd_text = '\n\n(%s/%s)- ' %(self.command_index, self.total_steps)
         try:
