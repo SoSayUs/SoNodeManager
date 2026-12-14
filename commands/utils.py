@@ -1231,12 +1231,14 @@ def sync_database(output=None, SetupScreen=None, seed=False, total_sync=False):
     print('node_keys,',node_keys)
     write_remote_opData(operatorData, update_remote=True)
     update_output(f'\n\nUpdating database...\n', output)
+    
     def get_data(data, node_list=None, output=None, target_node=None, starting_index=0, count_index=True):
         print('\n-get_data',target_node,now_utc())
         if not node_list:
             nonlocal nodes
         else:
             nodes = node_list
+        print('sleep 1')
         time.sleep(1)
         if target_node and target_node in nodes:
             value = nodes[target_node]
@@ -1513,6 +1515,37 @@ def sync_database(output=None, SetupScreen=None, seed=False, total_sync=False):
                     err_msg = str(e)
         return {'result' : 'Fail', 'message' : err_msg}
 
+    local_session = requests.Session() # keep-alive for lookups on this machine
+
+    def lookup_block(**lookup):
+        print('-lookup_block',lookup)
+        data = {'type' : 'Block', 'fields' : ['id','validated'], **lookup}
+        try:
+            r = None
+            if sync_node_address and sync_node_address[0].startswith('127.0.0.1'):
+                # check_if_exists accepts unsigned POSTs from localhost, skips connect_to_node's per-call signing
+                r = local_session.post(f'http://{sync_node_address[0]}/network/check_if_exists', data=json.dumps(data), headers={'Content-Type': 'application/json'}, timeout=(10, 20))
+            if r is None or r.status_code != 200:
+                r = connect_to_node(sync_node_address, 'network/check_if_exists', data=data, operatorData=operatorData, timeout=(10, 20), self_nodeData=full_nodeData['nodeData'], node_setup=True, node_keys=node_keys)
+            if r and r.status_code == 200:
+                print('lookup_block r_json',r.json())
+                return r.json()
+        except Exception as e:
+            print('lookup_block fail', str(e))
+        return {}
+
+    def latest_held(blockchainId):
+        # highest validated index on the local node, returned for hits and misses alike
+        if total_sync:
+            return 0
+        return int(lookup_block(blockchainId=blockchainId, index=1).get('latest_index') or 0)
+
+    def have_block(obj_id):
+        if total_sync:
+            return False
+        r_json = lookup_block(obj_id=obj_id)
+        return r_json.get('message') == 'Success' and str(r_json.get('requested_fields', {}).get('validated')).lower() == 'true'
+
     def get_chain(genesisId, node_list=None, initialData=None, output=None, target_node=None):
         print('-get_chain',now_utc(),genesisId)
         data = initialData
@@ -1534,48 +1567,33 @@ def sync_database(output=None, SetupScreen=None, seed=False, total_sync=False):
                 rv = connect_to_node(sync_node_address, 'utils/remove_false_blocks', data=data, operatorData=operatorData, self_nodeData=full_nodeData['nodeData'], node_setup=True, node_keys=node_keys)
                 if rv:
                     rv_json = rv.json()
-                get_block = 1
-                found_starting_point = False
-                for block_index in range(1, int(chain_dict['chain_length'])+1):
-                    print('block_index',block_index,'get_block',get_block)
+                chain_length = int(chain_dict['chain_length'])
+                held = latest_held(chain_dict['id'])
+                print('held',held, chain_length)
+                if held:
+                    update_output(f'Synced to block {min(held, chain_length)} of {chain_length}\n', output)
+                for block_index in range(held+1, chain_length+1):
                     if SetupScreen and hasattr(SetupScreen, 'abort_function') and SetupScreen.abort_function:
                         SetupScreen.parent_screen.job_running = False
                         return False
                     try: 
-                        if not found_starting_point:
-                            data = {'type' : 'Block', 'blockchainId' : chain_dict['id'], 'index' : block_index, 'fields' : ['id','validated']}
-                            print('check_if_exists 1',data)
-                            r = connect_to_node(sync_node_address, 'network/check_if_exists', data=data, operatorData=operatorData, self_nodeData=full_nodeData['nodeData'], node_setup=True, node_keys=node_keys)
-                            if r and r.status_code == 200:
-                                found_starting_point = True
-                                r_json = r.json()
-                                print('r_json 20',r_json)
-                                if 'latest_index' in r_json and int(r_json['latest_index']) >= get_block:
-                                    get_block = int(r_json['latest_index']) + 1
-                                    data = {'type' : 'Block', 'blockchainId' : chain_dict['id'], 'index' : get_block, 'fields' : ['id','validated']}
-                                    print('check_if_exists2 ',data)
-                                    r = connect_to_node(sync_node_address, 'network/check_if_exists', data=data, operatorData=operatorData, self_nodeData=full_nodeData['nodeData'], node_setup=True, node_keys=node_keys)
-                                    r_json = r.json()
-                                    print('r_json 21',r_json)
-                        if block_index == get_block:
-                            print('get index 2',block_index)
-                            if chain_dict['genesisId'] == 'Nodes' and block_index != int(chain_dict['chain_length']): # only get content of last Node-Block
-                                signedRequest = json.dumps(sign({'type':'Block','blockchainId' : chain_dict['id'], 'include_content' : False, 'item_count':'single', 'include_validators':True, 'index' : block_index,'dt':dt_to_string(now_utc()),'obj_updated_on_node':None}, node_keys=node_keys))
-                            else:
-                                signedRequest = json.dumps(sign({'type':'Block','blockchainId' : chain_dict['id'], 'include_content' : False, 'item_count':'single', 'include_validators':True, 'index' : block_index,'dt':dt_to_string(now_utc()),'obj_updated_on_node':None}, node_keys=node_keys))
+                        print('get block',block_index)
+                        if chain_dict['genesisId'] == 'Nodes' and block_index != int(chain_dict['chain_length']): # only get content of last Node-Block
+                            signedRequest = json.dumps(sign({'type':'Block','blockchainId' : chain_dict['id'], 'include_content' : False, 'item_count':'single', 'include_validators':True, 'index' : block_index,'dt':dt_to_string(now_utc()),'obj_updated_on_node':None}, node_keys=node_keys))
+                        else:
+                            signedRequest = json.dumps(sign({'type':'Block','blockchainId' : chain_dict['id'], 'include_content' : False, 'item_count':'single', 'include_validators':True, 'index' : block_index,'dt':dt_to_string(now_utc()),'obj_updated_on_node':None}, node_keys=node_keys))
 
-                            data = initialData
-                            data['request'] = signedRequest
-                            result = get_data(data, nodes, output=output, target_node=target_node)
-                            print('get_data result 1',result)
-                            if isinstance(result, dict) and 'result' in result and result['result'] == 'True':
-                                print('get_block +1')
-                                get_block += 1
-                            else:
-                                print('breaking here',result)
-                                break
+                        data = initialData
+                        data['request'] = signedRequest
+                        result = get_data(data, nodes, output=output, target_node=target_node)
+                        print('get_data result 1',result)
+                        if not (isinstance(result, dict) and result.get('result') == 'True'):
+                            print('breaking here',result)
+                            break
                     except Exception as e:
                         print('get chain fail 1',str(e))
+                        result = {'result': 'Fail', 'message': str(e)}
+                        break
             elif 'data' in result:
                 print('result is data 1')
                 received_data = result['data']
@@ -1586,6 +1604,7 @@ def sync_database(output=None, SetupScreen=None, seed=False, total_sync=False):
                 index = received_data['index']
                 requested_update_dt = received_data['requested_update_dt']
                 req_type = received_data['type']
+                page_index = json.loads(data['request']).get('index')
                 if block_ids:
                     block_ids.sort(key=lambda x: list(x.keys())[0]) # sort by DateTime key
                     print('block_ids',len(block_ids), block_ids)
@@ -1593,6 +1612,8 @@ def sync_database(output=None, SetupScreen=None, seed=False, total_sync=False):
                     for b in block_ids:
                         for dt, iden in b.items():
                             num += 1
+                            if have_block(obj_id=iden):
+                                continue
                             update_output(f'-noBreak-{num}..', output)
                             block_completed = False
                             attempt_nodes = nodes.copy()
@@ -1607,12 +1628,10 @@ def sync_database(output=None, SetupScreen=None, seed=False, total_sync=False):
                                 result = get_data(data, nodes, output=output, target_node=target_node, count_index=False)
                                 if isinstance(result, dict) and 'result' in result and result['result'] == 'True':
                                     block_completed = True
-                                    if 'index' in result:
-                                        index = 'end'
                             if not block_completed:
                                 return {'result': 'Fail', 'message': f'Failed to retreive block {iden}'}
                     
-                if index != 'end':
+                if index not in ('end', 'NA', None, page_index):
                     if SetupScreen and hasattr(SetupScreen, 'abort_function') and SetupScreen.abort_function:
                         SetupScreen.parent_screen.job_running = False
                         return False
