@@ -628,6 +628,7 @@ action_cmds = [
     # ['/bin/sleep', '2'],
     # ['launchctl', 'bootstrap', f'gui/{uid}', f'/Users/{username}/Library/LaunchAgents/com.sonet.supervisor.plist'],
     # ['sudo', '-S', 'launchctl', 'bootstrap', 'system', '/Library/LaunchDaemons/homebrew.mxcl.postgresql.plist'],
+    [brew_path, 'services', 'start', 'redis'],
     ['run_command', 'run_supervisor_start'],
     ['run_command', 'intelligence_check'],
     ['run_command', 'pause'],

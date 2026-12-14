@@ -935,6 +935,7 @@ def activate_supervisor(write_plist=None):
             pass
 
     # 5. Start the daemon via the LaunchAgent (user GUI session -> Metal works)
+    run(["launchctl", "enable", f"gui/{uid}/com.sonet.supervisor"])
     r = run(["launchctl", "bootstrap", f"gui/{uid}", plist])
     if r.returncode != 0:
         raise RuntimeError(f"bootstrap failed: {r.stderr}")
@@ -1133,6 +1134,7 @@ action_cmds = [
     ['/bin/rm', '-f', f'/Users/{username}/Sonet/.data/supervisor/supervisor.sock'],
     ['/bin/rm', '-f', f'/Users/{username}/Sonet/.data/supervisor/supervisord.pid'],
     ['/bin/sleep', '2'],
+    ['launchctl', 'enable', f'gui/{uid}/com.sonet.supervisor'],
     ['launchctl', 'bootstrap', f'gui/{uid}', f'/Users/{username}/Library/LaunchAgents/com.sonet.supervisor.plist'],
     [brew_path, 'autoremove'],
     [brew_path, 'cleanup'],

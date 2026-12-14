@@ -707,10 +707,9 @@ def declare_self_active(activate, output=None, operatorData=None, wait_for_reloa
             full_nodeData['nodeData']['plugin_array'] = full_nodeData['meta']['chainData']['supported_plugins']
             print("-operatorData['chainData']['supported_regions']",full_nodeData['meta']['chainData']['supported_regions'])
 
-            if full_nodeData['nodeData']['node_level'] == 'super':
+            if signing_level == 'super':
                 print('sign with super keys2')
                 # temp_keys = fetch_secure_item('temp_keys')
-                temp_keys = full_nodeData['meta']['temp_keys']
                 signedData = sign(full_nodeData['nodeData'], privKey=temp_keys['privKey'], pubKey=temp_keys['pubKey'], operatorData=operatorData, verify_result=True)
             else:
                 print('sign with node keys2')
@@ -888,6 +887,8 @@ def declare_self_active(activate, output=None, operatorData=None, wait_for_reloa
     
     full_nodeData['nodeData']['hardware_data']['results'] = full_nodeData['meta']['hardware_results']
     print('starting nodeData',full_nodeData)
+    signing_level = full_nodeData['settings']['node_level'] if activate else full_nodeData['nodeData'].get('node_level')
+    temp_keys = full_nodeData['meta'].get('temp_keys') # held here, meta copy is deleted after first signing
     if activate == True:
         if 'address' in full_nodeData['settings'] and full_nodeData['settings']['address']:
             node_ip_address = full_nodeData['settings']['address']
@@ -1107,10 +1108,9 @@ def declare_self_active(activate, output=None, operatorData=None, wait_for_reloa
                                     full_nodeData['nodeData']['plugin_array'] = full_nodeData['meta']['chainData']['supported_plugins']
                                 print('node_data',full_nodeData['nodeData'])
 
-                                if full_nodeData['nodeData']['node_level'] == 'super':
+                                if signing_level == 'super':
                                     print('sign with super keys3')
                                     # temp_keys = fetch_secure_item('temp_keys')
-                                    temp_keys = full_nodeData['meta']['temp_keys']
                                     signedData = sign(full_nodeData['nodeData'], privKey=temp_keys['privKey'], pubKey=temp_keys['pubKey'], operatorData=operatorData, verify_result=True, remove_skip_fields=True)
                                 else:
                                     print('sign with node keys3')
@@ -2362,6 +2362,7 @@ def get_commands(task, system=None, operatorData=None, in_full=False, extras={})
                 ['/bin/rm', '-f', f'/Users/{username}/Sonet/.data/supervisor/supervisor.sock'],
                 ['/bin/rm', '-f', f'/Users/{username}/Sonet/.data/supervisor/supervisord.pid'],
                 ['/bin/sleep', '2'],
+                ['launchctl', 'enable', f'gui/{uid}/com.sonet.supervisor'],
                 ['launchctl', 'bootstrap', f'gui/{uid}', f'/Users/{username}/Library/LaunchAgents/com.sonet.supervisor.plist'],
             ]
             return cmds, {}

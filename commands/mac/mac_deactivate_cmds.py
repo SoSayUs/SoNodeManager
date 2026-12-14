@@ -79,6 +79,7 @@ def empty_supervisor(install=True, remote_cmd=False):
 
 def deactivate_cloudflare_service(output=None, remote_cmd=False):
     print('-run_deactivate_cloudflare')
+    get_variables()
     import subprocess
     from pathlib import Path
 
@@ -103,7 +104,9 @@ def deactivate_cloudflare_service(output=None, remote_cmd=False):
         update_output(f"Stopped and disabled: {SERVICE_NAME}", output)
 
 def declare_state(output, remote_cmd=False):
-    declare_self_active(False, output=output)
+    result = declare_self_active(False, output=output)
+    if result != 'successfully_activated': # also the success value when deactivating
+        raise RuntimeError(f'Deactivation not declared: {result}')
 
 def broadcast_dataPackets(output=None, remote_cmd=False): # is duplicated in other deactivate functions
     print('-broadcast_dataPackets')
@@ -134,46 +137,11 @@ def broadcast_dataPackets(output=None, remote_cmd=False): # is duplicated in oth
         if output:
             Clock.schedule_once(lambda dt, output=output, line=f'Result: Failed to broadcast DataPackets\n': update_output(output, line))
 
-remove_for_debug = [
-    # ["sudo", "-S", "ufw", "delete", "allow", port],
-    # ["sudo", "-S", "systemctl", "stop", "gunicorn"],
-    # ["sudo", "-S", "systemctl", "stop", "nginx"],
-    # ['run_command', 'empty_supervisor'],
-    # ['sudo', 'systemctl', 'disable', 'nginx'],
-    # ["sudo", "-S", "systemctl", "disable", "gunicorn"],
-    # ['run_command', 'broadcast_dataPackets'],
-    # ['run_command', 'declare_state'],
-    # ['run_command', 'broadcast_dataPackets'],
-    # ["sudo", "-S", "ufw", "delete", "allow", port],
-
-    ['sudo', '-S', 'sh', '-c', f'''echo '\nblock in all\npass in proto tcp from any to any port {22}\n' > /etc/pf.anchors/custom_rules'''],
-    ['sudo', '-S', 'sh', '-c', f'''echo '\nanchor "custom_rules"\nload anchor "custom_rules" from "/etc/pf.anchors/custom_rules"\n' >> /etc/pf.conf'''],
-    ['sudo', '-S', 'pfctl', '-f', '/etc/pf.conf'],
-    ['sudo', '-S', 'pfctl', '-e'],
-    ['sudo', '-S', 'pfctl', '-sr'],
-
-    # ["sudo", "-S", f"/home/{username}/SoNodeServer/env/bin/python3", f"{homepath}/SoNodeServer/manage.py", "crontab", "remove"],
-
-    ['sudo', '-S', 'supervisorctl', '-c', f'/Users/{username}/Sonet/.data/supervisor/supervisord.conf', 'stop', 'gunicorn'],
-    ['sudo', '-S', 'supervisorctl', '-c', f'/Users/{username}/Sonet/.data/supervisor/supervisord.conf', 'stop', 'all'],
-    ['sudo', '-S', 'pkill', '-f', 'supervisord'],
-    ['sudo', '-S', 'pkill', '-f', 'nginx'],
-    [brew_path, 'services', 'stop', 'supervisor'],
-    [brew_path, 'services', 'stop', 'nginx'],
-    [brew_path, 'services', 'stop', 'redis'],
-    [brew_path, 'services', 'stop', 'postgresql'],
-    
-    ['sudo', '-S', 'launchctl', 'unload', '-w', f'/Users/{username}/Library/LaunchAgents/com.sonet.supervisor.plist'],
-    ['sudo', '-S', 'launchctl', 'unload', '-w', '/Library/LaunchDaemons/homebrew.mxcl.postgresql.plist'],
-    ['sudo', '-S', 'launchctl', 'bootout', 'system', '/Library/LaunchDaemons/homebrew.mxcl.nginx.plist'],
-    ['sudo', '-S', 'launchctl', 'unload', '-w', '/Library/LaunchDaemons/homebrew.mxcl.nginx.plist'],
-
-]
-
 special_commands = [
     # {'cmd':'empty_supervisor'},
     {'cmd':'get_variables'},
     {'cmd':'declare_state', 'reqs':'output_display'},
+    {'cmd':'deactivate_cloudflare_service', 'reqs':'output_display'},
     {'cmd':'broadcast_dataPackets', 'reqs':'output_display'},
 ]
 
@@ -183,9 +151,11 @@ action_cmds = [
     ["sudo", "-S", "echo", "deactivating"],
     ['run_command', 'broadcast_dataPackets'],
     ['run_command', 'declare_state'],
+    ['run_command', 'deactivate_cloudflare_service'],
     ["sudo", "-S", f"/Users/{username}/Sonet/.data/env/bin/python3", f"{homepath}/Sonet/SoNodeServer/manage.py", "crontab", "remove"],
     ['/opt/homebrew/bin/supervisorctl', '-c', f'/Users/{username}/Sonet/.data/supervisor/supervisord.conf', 'stop', 'all'],
     ['launchctl', 'bootout', f'gui/{uid}', f'/Users/{username}/Library/LaunchAgents/com.sonet.supervisor.plist'],
+    ['launchctl', 'disable', f'gui/{uid}/com.sonet.supervisor'],
     ['sudo', '-S', 'pkill', '-f', 'supervisord'],
     ['sudo', '-S', 'pkill', '-f', 'gunicorn'],
     ['sudo', '-S', 'pkill', '-f', 'nginx'],
@@ -193,6 +163,7 @@ action_cmds = [
     ['/bin/rm', '-f', f'/Users/{username}/Sonet/.data/supervisor/supervisord.pid'],
     ['/bin/rm', '-f', f'/Users/{username}/Sonet/.data/supervisor/nginx.pid'],
     ['/bin/rm', '-f', f'/Users/{username}/Sonet/.data/supervisor/gunicorn.sock'],
+    [brew_path, 'services', 'stop', 'redis'],
     [brew_path, 'services', 'stop', 'postgresql'],
     ['echo', 'Finished!'],
 ]

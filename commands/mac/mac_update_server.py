@@ -177,6 +177,7 @@ action_cmds = [
     ['/bin/rm', '-f', f'/Users/{username}/Sonet/.data/supervisor/supervisor.sock'],
     ['/bin/rm', '-f', f'/Users/{username}/Sonet/.data/supervisor/supervisord.pid'],
     ['/bin/sleep', '2'],
+    ['launchctl', 'enable', f'gui/{uid}/com.sonet.supervisor'],
     ['launchctl', 'bootstrap', f'gui/{uid}', f'/Users/{username}/Library/LaunchAgents/com.sonet.supervisor.plist'],
     
 
